@@ -64,7 +64,9 @@ class DataHandler:
         gas=None,
         is_co2e=False,
         start_date=datetime.date(2013, 1, 1),
+        read_table="country_emissions_staging",
     ):
+        # read_table replaces country_emissions_staging; reads from country_emissions_monthly are unchanged
         curs = self.get_cursor()
 
         if gas is None:
@@ -80,7 +82,7 @@ class DataHandler:
                 curs.execute(
                     "SELECT original_inventory_sector, reporting_entity, iso3_country, "
                     "gas, emissions_quantity, emissions_quantity_units, start_time, temporal_granularity "
-                    "FROM country_emissions_staging WHERE reporting_entity = %s AND start_time >= %s "
+                    f"FROM {read_table} WHERE reporting_entity = %s AND start_time >= %s "
                     "AND gas != 'co2e_100yr' AND gas != 'co2e_20yr'",
                     (source, start_date),
                 )
@@ -98,7 +100,7 @@ class DataHandler:
                     curs.execute(
                         "SELECT original_inventory_sector, reporting_entity, "
                         "gas, emissions_quantity, emissions_quantity_units, start_time, temporal_granularity "
-                        "FROM country_emissions_staging WHERE reporting_entity = %s AND gas = %s "
+                        f"FROM {read_table} WHERE reporting_entity = %s AND gas = %s "
                         "AND start_time >= %s AND gas != 'co2e_100yr' AND gas != 'co2e_20yr'",
                         (source, gas, start_date),
                     )
@@ -106,7 +108,7 @@ class DataHandler:
                 curs.execute(
                     "SELECT original_inventory_sector, reporting_entity, "
                     "gas, emissions_quantity, emissions_quantity_units, start_time, temporal_granularity "
-                    "FROM country_emissions_staging WHERE reporting_entity = %s AND gas = %s "
+                    f"FROM {read_table} WHERE reporting_entity = %s AND gas = %s "
                     "AND start_time >= %s",
                     (source, gas, start_date),
                 )
