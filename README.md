@@ -62,4 +62,4 @@ We use the `pytest` library for unit testing the functionality. Simply run `pyte
 
 
  #### CEDS-derived country-level estimates for new sectors
-- ceds_derived_sectors.py can be run to quantify country-level estimates calculated using a combination of existing CEDS, EDGAR and Climate-TRACE data in the country_emissions_staging table. Functions insert derivations to same table. These new sectors are needed for 2024 gap filling equations.
+- ceds_derived_sectors.py can be run to quantify country-level estimates calculated using a combination of existing CEDS and EDGAR data in the country_emissions_staging table (or the table given with `--read_table`). Functions insert derivations to the table given with `--country_table`, e.g. `python -m gap_filling.ceds_derived_sectors --country_table country_emissions_staging`. These new sectors are needed for 2024 gap filling equations.

@@ -5,11 +5,8 @@ import matplotlib.pyplot as plt
 import os
 
 from gap_filling.data_handler import DataHandler
-from gap_filling.utils import get_all_ceds_data
-from gap_filling.constants import COMP_YEARS, CEDS_FINAL_YEAR
-
-#LIMIT COMP_YEARS to only where we have CEDS data:
-COMP_YEARS = [i for i in COMP_YEARS if i <= CEDS_FINAL_YEAR]
+from gap_filling.utils import get_all_ceds_data, get_final_data_year
+from gap_filling.constants import COMP_YEARS
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -20,10 +17,10 @@ def quantify_country_scaling_factor(df, sec1, sec2, country, show_plots=True):
     relationship between the emissions of two sectors for a
     given country. Two methods are possible and automatically chosen
     based on the slope of the linear regression between the
-    two variables. If a negative or insignificant (p>0.1) relationship
-    is determined OR fewer than 4 data points exist, then the
-    median ratio between the two sector emissions is used, otherwise
-    the slope is used.
+    two variables. The slope is used only if it is positive,
+    significant (p<0.1) and based on more than 4 data points,
+    otherwise the mean ratio between the two sector emissions
+    is used.
 
     Parameters
     ----------
@@ -44,7 +41,7 @@ def quantify_country_scaling_factor(df, sec1, sec2, country, show_plots=True):
     scaling factor (in units of sec2 emissions per sec1 emissions)
 
     method: str
-    method (either 'median' or 'slope')
+    method (either 'mean_ratio' or 'slope')
     """
     gas = "CO2"
 
@@ -69,7 +66,7 @@ def quantify_country_scaling_factor(df, sec1, sec2, country, show_plots=True):
     # Conduct regression
     reg = st.linregress(sec1_vals[nan_mask], sec2_vals[nan_mask])
 
-    # If negative or pvalue<0.1: take mean ratio OR fewer than 3 points, otherwise take slope
+    # Take slope if positive, pvalue<0.1 and more than 4 points, otherwise take mean ratio
     if reg.slope > 0 and reg.pvalue < 0.1 and len(sec1_vals[nan_mask]) > 4:
         factor = reg.slope
         method = "slope"
@@ -143,14 +140,14 @@ def calculate_scaling_factors(df):
     return sf_df
 
 
-def main():
+def main(read_table="country_emissions_staging"):
     """
     Overall function to estimate 2.H.2 country-level emissions
     based on CEDS 1.a.2.e emissions estimates.
 
     Parameters
     ----------
-    None
+    read_table: str, table to read CEDS data from
 
     Returns
     -------
@@ -163,7 +160,10 @@ def main():
     # get connection
     get_ceds_conn = DataHandler()
     # Get CEDS data
-    ceds_data = get_all_ceds_data(get_ceds_conn, get_projected=False)
+    ceds_data = get_all_ceds_data(get_ceds_conn, get_projected=False, read_table=read_table)
+    #LIMIT COMP_YEARS to only where we have CEDS data (found before summing turns missing values into zeros):
+    ceds_final_year = get_final_data_year(ceds_data)
+    comp_years = [i for i in COMP_YEARS if i <= ceds_final_year]
     # Combine projected and existing data
     ceds_data = ceds_data.groupby(["ID", "Sector", "Gas"]).sum().reset_index()
     ceds_data["Data source"] = "ceds"
@@ -171,7 +171,7 @@ def main():
     # Convert column names to strings for processing
     ceds_data.columns = ceds_data.columns.astype(str)
     #Now ensure all ceds and edgar values are numpy floats
-    for yr in COMP_YEARS:
+    for yr in comp_years:
         ceds_data[str(yr)] = ceds_data[str(yr)].astype(float)
 
     #Get AnnexI data
@@ -195,7 +195,7 @@ def main():
 
     # Scale 1A2e data by country-specific scaling factors and send back the dataframe
     sector_ceds_df = ceds_data[sel]
-    for col in np.array(COMP_YEARS).astype(str):
+    for col in np.array(comp_years).astype(str):
         for iso in sf_df["ID"].values:
             sel_new = (sector_ceds_df["ID"] == iso)
             sector_ceds_df.loc[sel_new, col] *= sf_df.loc[sf_df["ID"] == iso, "2H2_per_1A2e"].values[0]

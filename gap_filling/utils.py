@@ -285,69 +285,74 @@ def assemble_data(gap_filled_df, co2e_20_df, co2e_100_df, SECTORS):
     return final_df
 
 
-def get_all_edgar_data(data_handler, get_projected=False):
+def get_all_edgar_data(data_handler, get_projected=False, read_table="country_emissions_staging"):
     expected_last_edgar_value_year = 2024
     columns_to_check = np.where(
         np.array(COMP_YEARS) > expected_last_edgar_value_year, COMP_YEARS, -1
     )
     # This function gets the edgar and projected edgar data from the database and returns a concatenated data frame
-    edgar_data = data_handler.load_data("edgar", gas=None, years_to_columns=True)
+    edgar_data = data_handler.load_data("edgar", gas=None, years_to_columns=True, read_table=read_table)
     # TODO: MMB TO remove this and the parameter, this is just a workaround
     if not get_projected:
         return edgar_data
     projected_edgar_data = data_handler.load_data(
-        "edgar-projected", years_to_columns=True
+        "edgar-projected", years_to_columns=True, read_table=read_table
     )
 
     return pd.concat([edgar_data, projected_edgar_data])
 
 
-def get_all_faostat_data(data_handler, get_projected=False):
+def get_all_faostat_data(data_handler, get_projected=False, read_table="country_emissions_staging"):
     expected_last_faostat_value_year = 2022
     columns_to_check = np.where(
         np.array(COMP_YEARS) > expected_last_faostat_value_year, COMP_YEARS, -1
     )
     # This function gets the edgar and projected edgar data from the database and returns a concatenated data frame
-    faostat_data = data_handler.load_data("faostat", gas=None, years_to_columns=True)
+    faostat_data = data_handler.load_data("faostat", gas=None, years_to_columns=True, read_table=read_table)
     # TODO: MMB TO remove this and the parameter, this is just a workaround
     if not get_projected:
         return faostat_data
     projected_faostat_data = data_handler.load_data(
-        "faostat-projected", years_to_columns=True
+        "faostat-projected", years_to_columns=True, read_table=read_table
     )
 
     return pd.concat([faostat_data, projected_faostat_data])
 
 
-def get_all_ceds_data(data_handler, get_projected=False):
+def get_all_ceds_data(data_handler, get_projected=False, read_table="country_emissions_staging"):
     expected_last_ceds_value_year = 2023
     columns_to_check = np.where(
         np.array(COMP_YEARS) > expected_last_ceds_value_year, COMP_YEARS, -1
     )
     # This function gets the ceds and projected ceds data from the database and returns a concatenated data frame
-    ceds_data = data_handler.load_data("ceds", gas=None, years_to_columns=True)
+    ceds_data = data_handler.load_data("ceds", gas=None, years_to_columns=True, read_table=read_table)
     # TODO: MMB TO remove this and the parameter, this is just a workaround
     if not get_projected:
         return ceds_data
     projected_ceds_data = data_handler.load_data(
-        "ceds-projected", years_to_columns=True
+        "ceds-projected", years_to_columns=True, read_table=read_table
     )
 
     return pd.concat([ceds_data, projected_ceds_data])
 
 
-def get_all_ceds_derived_data(data_handler, get_projected=False):
+def get_all_ceds_derived_data(data_handler, get_projected=False, read_table="country_emissions_staging"):
     expected_last_ceds_value_year = 2022
     columns_to_check = np.where(
         np.array(COMP_YEARS) > expected_last_ceds_value_year, COMP_YEARS, -1
     )
     # This function gets the ceds and projected ceds data from the database and returns a concatenated data frame
-    ceds_data = data_handler.load_data("ceds-derived", gas=None, years_to_columns=True)
+    ceds_data = data_handler.load_data("ceds-derived", gas=None, years_to_columns=True, read_table=read_table)
     # TODO: MMB TO remove this and the parameter, this is just a workaround
     if not get_projected:
         return ceds_data
     projected_ceds_data = data_handler.load_data(
-        "ceds-derived-projected", years_to_columns=True
+        "ceds-derived-projected", years_to_columns=True, read_table=read_table
     )
 
     return pd.concat([ceds_data, projected_ceds_data])
+
+
+def get_final_data_year(df):
+    # Returns the last year in COMP_YEARS with any non-missing value. Use before summing, which turns missing values into zeros
+    return max(yr for yr in COMP_YEARS if df[yr].notna().any())
