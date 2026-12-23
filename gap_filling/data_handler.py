@@ -28,10 +28,10 @@ INSERT_MAPPING = {
 def init_db_connect():
 
     pgdb = "climatetrace"
-    pghost = os.getenv("CLIMATETRACE_HOST", "127.0.0.1")
-    pguser = os.getenv("CLIMATETRACE_USER", "chromacloud")
-    pgpass = os.getenv("CLIMATETRACE_PASS")
-    pgport = os.getenv("CLIMATETRACE_PORT", 5678)
+    pghost = os.getenv("CT_DB_HOST", "127.0.0.1")
+    pguser = os.getenv("CT_DB_USER", None)
+    pgpass = os.getenv("CT_DB_PASSWORD", None)
+    pgport = os.getenv("CT_DB_PORT", 5678)
 
     con_str = f"host='{pghost}' dbname='{pgdb}' user='{pguser}' password='{pgpass}' port='{pgport}'"
     conn = pg2.connect(con_str)
