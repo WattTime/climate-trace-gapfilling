@@ -179,13 +179,35 @@ def generate_carbon_equivalencies(dh, df, co2e_to_compute=100):
         .astype(float)
         .multiply(merged_df[col_to_mult].astype(float), axis=0)
     )
-    # Sum up the multiplied numbers and return them. A year with a missing gas stays missing
-    co2e_vals = merged_df.groupby(
-        ["ID", "Sector", "Data source", "Unit"], as_index=False
-    )[years].agg(lambda x: np.nan if x.isna().any() else x.sum())
+    # Sum up the multiplied numbers and return them. A year with a missing gas is the sum of the gases
+    # present if any of them is nonzero (with a warning), otherwise it stays missing
+    group_keys = ["ID", "Sector", "Data source", "Unit"]
+    totals = merged_df.groupby(group_keys)[years].sum(min_count=1)
+    has_missing = merged_df[years].isna().groupby([merged_df[k] for k in group_keys]).any()
+    has_nonzero = merged_df[years].fillna(0).ne(0).groupby([merged_df[k] for k in group_keys]).any()
+    warn_partial_co2e(merged_df, has_missing & has_nonzero, col_to_mult + "yr")
+    co2e_vals = totals.where(~has_missing | has_nonzero).reset_index()
     co2e_vals["Gas"] = col_to_mult + "yr"
 
     return co2e_vals
+
+
+def warn_partial_co2e(merged_df, partial, co2e_name, n_examples=10):
+    # Prints which country-sector-years have a co2e made from only some of their gases
+    partial = partial.stack()
+    partial = partial[partial]
+    if partial.empty:
+        return
+    examples = []
+    for (country, sector, _, _, year) in partial.index[:n_examples]:
+        rows = merged_df[(merged_df["ID"] == country) & (merged_df["Sector"] == sector)]
+        missing = sorted(rows.loc[rows[year].isna(), "gas_name"].unique())
+        examples.append(f"{country} {sector} {year} (missing {', '.join(missing)})")
+    print(
+        f"Warning: {co2e_name} for {len(partial)} country-sector-years is the sum of the gases present, "
+        f"because other gases are missing. {'First ' + str(n_examples) if len(partial) > n_examples else 'All'}: "
+        + "; ".join(examples)
+    )
 
 
 # def add_all_gas_rows(df, SECTORS):
