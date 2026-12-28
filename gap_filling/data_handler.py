@@ -9,7 +9,6 @@ import psycopg2 as pg2
 import os
 
 from gap_filling.utils import parse_and_format_query_data
-from gap_filling.constants import COMP_YEARS
 
 INSERT_MAPPING = {
     "ois": "original_inventory_sector",
@@ -120,6 +119,14 @@ class DataHandler:
             df, years_to_columns=years_to_columns, rename_columns=rename_columns
         )
 
+    def get_final_inventory_year(self, read_table="country_emissions_staging"):
+        curs = self.get_cursor()
+        curs.execute(
+            f"SELECT MAX(EXTRACT(YEAR FROM start_time))::int FROM {read_table} "
+            "WHERE reporting_entity IN ('edgar', 'faostat', 'ceds')"
+        )
+        return curs.fetchone()[0]
+
     def get_ghgs(self, f_gas=None):
         curs = self.get_cursor()
         if f_gas:
@@ -202,7 +209,7 @@ class DataHandler:
                 )
                 insert_str = f"""INSERT INTO {table} ({','.join(data[0].keys())})
                                                  VALUES {args_str}
-                                                 ON CONFLICT ON CONSTRAINT country_staging_duplicates DO UPDATE 
+                                                 ON CONFLICT (iso3_country, reporting_entity, start_time, end_time, original_inventory_sector, gas) DO UPDATE 
                                                  SET {set_statement}
                                                  WHERE {where_statement}
                                                  AND {and_statement}
@@ -235,7 +242,7 @@ def fetch_data_as_df(query):
     return dfc
 
 
-def get_usgs_activity_data():
+def get_usgs_activity_data(years):
     query = f''' 
     SELECT
         EXTRACT(
@@ -270,7 +277,7 @@ def get_usgs_activity_data():
 
     df_piv = df.pivot(index=["ID", "Data Source", "Units"], columns="year", values="activity").reset_index()
 
-    missing_years = [cy for cy in COMP_YEARS if cy not in df_piv.columns]
+    missing_years = [cy for cy in years if cy not in df_piv.columns]
 
     df_piv = df_piv.reindex(
         columns=df_piv.columns.tolist() + missing_years

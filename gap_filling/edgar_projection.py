@@ -7,7 +7,7 @@ from datetime import datetime
 from sklearn.linear_model import LinearRegression
 
 from gap_filling.data_handler import DataHandler
-from gap_filling.constants import DatabaseColumns as DbColumns, COMP_YEARS
+from gap_filling.constants import DatabaseColumns as DbColumns
 from gap_filling.utils import from_years_to_start_and_end_times
 
 
@@ -30,10 +30,12 @@ class ProjectData:
 
     def load(self):
         dh = DataHandler()
+        # Project every source to the last year that any inventory covers
+        final_year = dh.get_final_inventory_year()
         self.data = dh.load_data(self.source, rename_columns=False)
         self.end_training_year = self.data["year"].max()
-        self.years_forward = np.array(COMP_YEARS)[np.array(COMP_YEARS)>self.end_training_year] - self.end_training_year
-        self.predicted_years = np.arange(self.end_training_year,np.nanmax(COMP_YEARS)).astype(int)+1
+        self.predicted_years = np.arange(self.end_training_year + 1, final_year + 1).astype(int)
+        self.years_forward = self.predicted_years - self.end_training_year
 
         if self.source == "edgar":
             # Sectors better suited for regression selected after thorough analysis of edgar data

@@ -14,9 +14,9 @@ GF_SOURCE_DATA_COLUMNS = [
     "climate-trace-derived",
 ]
 # GAP_EQUATIONS = pd.read_csv(r"gap_filling/data/gap_equations.csv")
-COMP_YEARS = [2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015]
-CEDS_FINAL_YEAR = 2023
-COL_ORDER = ['Data source', 'ID', 'Sector', 'Gas', 'Unit'] + COMP_YEARS
+# First year of the Climate TRACE time series. The last year is taken from the data
+FIRST_YEAR = 2015
+ID_COLUMNS = ['Data source', 'ID', 'Sector', 'Gas', 'Unit']
 
 NON_FOSSIL_SECTORS = [
     "forest-land-clearing", 

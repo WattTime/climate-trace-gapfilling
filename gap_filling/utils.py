@@ -7,10 +7,15 @@ import sys
 from gap_filling.constants import (
     COL_NAME_TO_DB_SOURCE,
     DB_SOURCE_TO_COL_NAME,
-    COMP_YEARS,
-    COL_ORDER,
+    FIRST_YEAR,
+    ID_COLUMNS,
     NON_FOSSIL_SECTORS
 )
+
+
+def get_years(df):
+    # Returns the year columns in df from FIRST_YEAR onward, latest first
+    return sorted((c for c in df.columns if str(c).isdigit() and int(c) >= FIRST_YEAR), reverse=True)
 
 
 def rename_df_columns(df, db_like=False):
@@ -82,19 +87,14 @@ def transform_years_to_columns(df):
         columns="year",
         values="emissions_quantity",
     ).reset_index()
-    missing_years = [cy for cy in COMP_YEARS if cy not in transformed_df.columns]
-
-    transformed_df = transformed_df.reindex(
-        columns=transformed_df.columns.tolist() + missing_years
-    )
-    return transformed_df[COL_ORDER]
+    return transformed_df[ID_COLUMNS + get_years(transformed_df)]
 
 
 def transform_years_to_rows(df):
     transformed_df = pd.melt(
         df,
         id_vars=["Sector", "ID", "Data source", "Gas", "Unit"],
-        value_vars=COMP_YEARS,
+        value_vars=get_years(df),
         var_name="year",
         value_name="emissions_quantity",
     )
@@ -173,15 +173,16 @@ def generate_carbon_equivalencies(dh, df, co2e_to_compute=100):
     col_to_mult = "co2e_" + str(co2e_to_compute)
 
     # Multiply by the appropriate co2e value
-    merged_df[COMP_YEARS] = (
-        merged_df[COMP_YEARS]
+    years = get_years(merged_df)
+    merged_df[years] = (
+        merged_df[years]
         .astype(float)
         .multiply(merged_df[col_to_mult].astype(float), axis=0)
     )
-    # Sum up the multiplied numbers and return them
+    # Sum up the multiplied numbers and return them. A year with a missing gas stays missing
     co2e_vals = merged_df.groupby(
         ["ID", "Sector", "Data source", "Unit"], as_index=False
-    )[COMP_YEARS].sum()
+    )[years].agg(lambda x: np.nan if x.isna().any() else x.sum())
     co2e_vals["Gas"] = col_to_mult + "yr"
 
     return co2e_vals
@@ -286,10 +287,6 @@ def assemble_data(gap_filled_df, co2e_20_df, co2e_100_df, SECTORS):
 
 
 def get_all_edgar_data(data_handler, get_projected=False, read_table="country_emissions_staging"):
-    expected_last_edgar_value_year = 2024
-    columns_to_check = np.where(
-        np.array(COMP_YEARS) > expected_last_edgar_value_year, COMP_YEARS, -1
-    )
     # This function gets the edgar and projected edgar data from the database and returns a concatenated data frame
     edgar_data = data_handler.load_data("edgar", gas=None, years_to_columns=True, read_table=read_table)
     # TODO: MMB TO remove this and the parameter, this is just a workaround
@@ -303,10 +300,6 @@ def get_all_edgar_data(data_handler, get_projected=False, read_table="country_em
 
 
 def get_all_faostat_data(data_handler, get_projected=False, read_table="country_emissions_staging"):
-    expected_last_faostat_value_year = 2022
-    columns_to_check = np.where(
-        np.array(COMP_YEARS) > expected_last_faostat_value_year, COMP_YEARS, -1
-    )
     # This function gets the edgar and projected edgar data from the database and returns a concatenated data frame
     faostat_data = data_handler.load_data("faostat", gas=None, years_to_columns=True, read_table=read_table)
     # TODO: MMB TO remove this and the parameter, this is just a workaround
@@ -320,10 +313,6 @@ def get_all_faostat_data(data_handler, get_projected=False, read_table="country_
 
 
 def get_all_ceds_data(data_handler, get_projected=False, read_table="country_emissions_staging"):
-    expected_last_ceds_value_year = 2023
-    columns_to_check = np.where(
-        np.array(COMP_YEARS) > expected_last_ceds_value_year, COMP_YEARS, -1
-    )
     # This function gets the ceds and projected ceds data from the database and returns a concatenated data frame
     ceds_data = data_handler.load_data("ceds", gas=None, years_to_columns=True, read_table=read_table)
     # TODO: MMB TO remove this and the parameter, this is just a workaround
@@ -337,10 +326,6 @@ def get_all_ceds_data(data_handler, get_projected=False, read_table="country_emi
 
 
 def get_all_ceds_derived_data(data_handler, get_projected=False, read_table="country_emissions_staging"):
-    expected_last_ceds_value_year = 2022
-    columns_to_check = np.where(
-        np.array(COMP_YEARS) > expected_last_ceds_value_year, COMP_YEARS, -1
-    )
     # This function gets the ceds and projected ceds data from the database and returns a concatenated data frame
     ceds_data = data_handler.load_data("ceds-derived", gas=None, years_to_columns=True, read_table=read_table)
     # TODO: MMB TO remove this and the parameter, this is just a workaround
@@ -354,5 +339,5 @@ def get_all_ceds_derived_data(data_handler, get_projected=False, read_table="cou
 
 
 def get_final_data_year(df):
-    # Returns the last year in COMP_YEARS with any non-missing value. Use before summing, which turns missing values into zeros
-    return max(yr for yr in COMP_YEARS if df[yr].notna().any())
+    # Returns the last year in df with any non-missing value. Use before summing, which turns missing values into zeros
+    return max(yr for yr in get_years(df) if df[yr].notna().any())

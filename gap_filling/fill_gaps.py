@@ -3,27 +3,31 @@ import pandas as pd
 from datetime import datetime
 
 from gap_filling.constants import (
-    COMP_YEARS,
-    COL_ORDER,
+    ID_COLUMNS,
     GF_SOURCE_DATA_COLUMNS,
     get_country_name,
 )
 from gap_filling.data_handler import get_usgs_activity_data
+from gap_filling.utils import get_years, get_final_data_year
 
 
 def prepare_df(concat_df):
     concat_df = concat_df[concat_df["Data source"].isin(GF_SOURCE_DATA_COLUMNS)]
-    concat_df = concat_df[COL_ORDER]
+    # Climate TRACE data can run past the inventories, so stop at the last year any inventory covers
+    inventories = concat_df[~concat_df["Data source"].isin(["climate-trace", "climate-trace-derived"])]
+    final_year = get_final_data_year(inventories)
+    years = [yr for yr in get_years(concat_df) if yr <= final_year]
 
-    return concat_df
+    return concat_df[ID_COLUMNS + years]
 
 
 def data_cleaning(sectors_gap_filled):
     # Check for values < -2 to set them to nan; small negative values can just be zero
-    filled_vals = sectors_gap_filled[COMP_YEARS].to_numpy(dtype=float)
+    years = get_years(sectors_gap_filled)
+    filled_vals = sectors_gap_filled[years].to_numpy(dtype=float)
     filled_vals[np.where(filled_vals < -2)] = 0
     filled_vals[(filled_vals < 0) & (filled_vals > -2)] = 0
-    sectors_gap_filled[COMP_YEARS] = filled_vals
+    sectors_gap_filled[years] = filled_vals
     return sectors_gap_filled
 
 
@@ -53,15 +57,16 @@ def fill_all_sector_gaps(input_df, ge=None, output_intermediate_data=False):
         raise Exception("Cannot currently operate on values of different units!")
 
     # Multiply by the sign in the gap equations
-    df_merge[COMP_YEARS] = df_merge[COMP_YEARS].multiply(df_merge["values"], axis=0)
+    years = get_years(df_merge)
+    df_merge[years] = df_merge[years].multiply(df_merge["values"], axis=0)
 
     # For each (Country, Gas, and sector to be gap filled) group, sum up all the corresponding values per year
     # sectors_gap_filled = df_merge.groupby(
     #     ["ID", "Gas", "to_be_gap_filled", "Unit"], as_index=False
-    # )[COMP_YEARS].sum()
+    # )[years].sum()
 
     sectors_gap_filled = df_merge.groupby(["ID", "Gas", "to_be_gap_filled", "Unit"], as_index=False)\
-        [COMP_YEARS].agg(lambda x: np.nan if x.isna().any() else x.sum())
+        [years].agg(lambda x: np.nan if x.isna().any() else x.sum())
 
     # Add in removed columns and rename others
     sectors_gap_filled.rename(columns={"to_be_gap_filled": "Sector"}, inplace=True)
@@ -75,14 +80,15 @@ def fill_all_sector_gaps(input_df, ge=None, output_intermediate_data=False):
         sectors_gap_filled.to_csv('20260226_gap_fill_before_clean.csv')
     new_ct_entries = data_cleaning(sectors_gap_filled)
 
-    return new_ct_entries[COL_ORDER]
+    return new_ct_entries[ID_COLUMNS + years]
 
 
 def update_based_on_activity(df, summarize_global_ef=False):
     update_df = df.copy()
 
     #Retrieve USGS activity data
-    usgs_df = get_usgs_activity_data()
+    years = get_years(update_df)
+    usgs_df = get_usgs_activity_data(years)
 
     # Precompute lime mask and filter data once
     lime_mask = update_df["Sector"] == "lime"
@@ -93,26 +99,26 @@ def update_based_on_activity(df, summarize_global_ef=False):
 
         # Merge once outside the loop
         merged_df = update_df.loc[gas_mask].merge(
-            usgs_df[["ID"] + COMP_YEARS], on="ID", suffixes=["", "_activity"], how="left"
+            usgs_df[["ID"] + years], on="ID", suffixes=["", "_activity"], how="left"
         )
 
         # Compute global EF per year
-        global_efs = merged_df[[str(yr) for yr in COMP_YEARS]].sum().values / merged_df[[f"{yr}_activity" for yr in COMP_YEARS]].sum().values
+        global_efs = merged_df[[str(yr) for yr in years]].sum().values / merged_df[[f"{yr}_activity" for yr in years]].sum().values
 
         # Compute inferred emissions using global EF
-        inferred_emissions = merged_df[[f"{yr}_activity" for yr in COMP_YEARS]].mul(global_efs)
+        inferred_emissions = merged_df[[f"{yr}_activity" for yr in years]].mul(global_efs)
 
         #Rename columns:
         inferred_emissions = inferred_emissions.rename(columns=
-            {f"{yr}_activity": yr for yr in COMP_YEARS}
+            {f"{yr}_activity": yr for yr in years}
         )
 
         # Apply inferred emissions only where original values were zero
-        zero_mask = (update_df.loc[gas_mask, COMP_YEARS] == 0).reset_index(drop=True)
-        update_df.loc[gas_mask, COMP_YEARS] = np.where(
+        zero_mask = (update_df.loc[gas_mask, years] == 0).reset_index(drop=True)
+        update_df.loc[gas_mask, years] = np.where(
             zero_mask & inferred_emissions.notna(),
             inferred_emissions,
-            update_df.loc[gas_mask, COMP_YEARS]
+            update_df.loc[gas_mask, years]
         )
 
         if summarize_global_ef:

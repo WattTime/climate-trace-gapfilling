@@ -5,8 +5,7 @@ import matplotlib.pyplot as plt
 import os
 
 from gap_filling.data_handler import DataHandler
-from gap_filling.utils import get_all_ceds_data, get_final_data_year
-from gap_filling.constants import COMP_YEARS
+from gap_filling.utils import get_all_ceds_data, get_final_data_year, get_years
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -161,9 +160,9 @@ def main(read_table="country_emissions_staging"):
     get_ceds_conn = DataHandler()
     # Get CEDS data
     ceds_data = get_all_ceds_data(get_ceds_conn, get_projected=False, read_table=read_table)
-    #LIMIT COMP_YEARS to only where we have CEDS data (found before summing turns missing values into zeros):
+    #Limit years to only where we have CEDS data (found before summing turns missing values into zeros):
     ceds_final_year = get_final_data_year(ceds_data)
-    comp_years = [i for i in COMP_YEARS if i <= ceds_final_year]
+    comp_years = [i for i in get_years(ceds_data) if i <= ceds_final_year]
     # Combine projected and existing data
     ceds_data = ceds_data.groupby(["ID", "Sector", "Gas"]).sum().reset_index()
     ceds_data["Data source"] = "ceds"

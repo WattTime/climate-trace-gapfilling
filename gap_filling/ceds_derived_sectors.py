@@ -18,12 +18,7 @@ from gap_filling.utils import (
     get_final_data_year,
 )
 from gap_filling import annexI_food_bev
-from gap_filling.constants import COMP_YEARS, CEDS_FINAL_YEAR
-
-ALL_COMP_YEARS = COMP_YEARS
-#LIMIT COMP_YEARS to only where we have CEDS data. Only the default for functions
-#called directly; main() uses the final year found in the CEDS data
-COMP_YEARS = [i for i in COMP_YEARS if i <= CEDS_FINAL_YEAR]
+from gap_filling.constants import FIRST_YEAR
 
 
 def initialize_data(read_table="country_emissions_staging"):
@@ -47,7 +42,7 @@ def initialize_data(read_table="country_emissions_staging"):
     '' for CEDS
 
     ceds_final_year: int
-    last year with CEDS data, found before
+    last year with both CEDS and EDGAR data, found before
     missing values are summed to zeros
     """
 
@@ -59,6 +54,7 @@ def initialize_data(read_table="country_emissions_staging"):
     get_ceds_conn = DataHandler()
 
     edgar_data = get_all_edgar_data(getedgar_conn, get_projected=False, read_table=read_table)
+    edgar_final_year = get_final_data_year(edgar_data)
     # Combine projected and existing data
     edgar_data = edgar_data.groupby(["ID", "Sector", "Gas"]).sum().reset_index()
     edgar_data["Data source"] = "edgar"
@@ -69,8 +65,8 @@ def initialize_data(read_table="country_emissions_staging"):
     # Get CEDS data
     ceds_data = get_all_ceds_data(get_ceds_conn, get_projected=False, read_table=read_table)
     # Find the final CEDS year before summing turns missing values into zeros
-    ceds_final_year = get_final_data_year(ceds_data)
-    comp_years = [i for i in ALL_COMP_YEARS if i <= ceds_final_year]
+    ceds_final_year = min(get_final_data_year(ceds_data), edgar_final_year)
+    comp_years = list(range(ceds_final_year, FIRST_YEAR - 1, -1))
     # Combine projected and existing data
     ceds_data = ceds_data.groupby(["ID", "Sector", "Gas"]).sum().reset_index()
     ceds_data["Data source"] = "ceds"
@@ -96,7 +92,7 @@ def sector_fractional_contribution(
     inventory_data_contributing_sec,
     inventory_data_to_take_fraction_of,
     new_sector_name,
-    comp_years=COMP_YEARS,
+    comp_years,
 ):
     """Calculates the fractional contribution of one
     subsector to the sum of a list of sectors. Then
@@ -179,7 +175,7 @@ def sector_fractional_contribution(
 
 
 def test_combustion_fractions(
-    ceds_lime_comb, ceds_glass_comb, ceds_mineral_comb, ceds_cement_comb, ceds_data, comp_years=COMP_YEARS
+    ceds_lime_comb, ceds_glass_comb, ceds_mineral_comb, ceds_cement_comb, ceds_data, comp_years
 ):
     """
     Test to ensure that the fractional contributions of
@@ -241,7 +237,7 @@ def test_combustion_fractions(
 
 
 def warn_unallocated_combustion(
-    ceds_lime_comb, ceds_glass_comb, ceds_mineral_comb, ceds_cement_comb, ceds_data, comp_years=COMP_YEARS, n_countries=5
+    ceds_lime_comb, ceds_glass_comb, ceds_mineral_comb, ceds_cement_comb, ceds_data, comp_years, n_countries=5
 ):
     """
     Warns about CEDS 1A2f combustion that is not allocated to
@@ -320,8 +316,8 @@ def main(country_table, read_table="country_emissions_staging"):
 
     # Initialize data:
     edgar_data, ceds_data, ceds_final_year = initialize_data(read_table)
-    #LIMIT COMP_YEARS to only where we have CEDS data:
-    comp_years = [i for i in ALL_COMP_YEARS if i <= ceds_final_year]
+    #Limit years to only where we have CEDS and EDGAR data:
+    comp_years = list(range(ceds_final_year, FIRST_YEAR - 1, -1))
 
     # Now create new CEDS sectors:
 
