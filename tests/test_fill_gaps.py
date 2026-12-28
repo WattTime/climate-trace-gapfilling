@@ -2,7 +2,7 @@ import pandas as pd
 from pandas.testing import assert_frame_equal
 import numpy as np
 from gap_filling.fill_gaps import fill_all_sector_gaps
-from gap_filling.constants import COL_ORDER
+from gap_filling.constants import ID_COLUMNS
 
 
 # Test cases that need to be written:
@@ -146,7 +146,9 @@ def test_fill_all_sector_gaps_with_nan_return():
             np.nan,
         ]
     ]
-    expected_df = pd.DataFrame(data=truth_data, columns=tc)[COL_ORDER]
+    expected_df = pd.DataFrame(data=truth_data, columns=tc)[
+        ID_COLUMNS + [2020, 2019, 2018, 2017, 2016, 2015]
+    ]
 
     assert_frame_equal(expected_df, result_df)
 
@@ -291,7 +293,9 @@ def test_fill_all_sector_gaps_with_zero_return():
             0.0,
         ]
     ]
-    expected_df = pd.DataFrame(data=truth_data, columns=tc)[COL_ORDER]
+    expected_df = pd.DataFrame(data=truth_data, columns=tc)[
+        ID_COLUMNS + [2020, 2019, 2018, 2017, 2016, 2015]
+    ]
 
     assert assert_frame_equal(expected_df, result_df) is None
 
@@ -436,7 +440,9 @@ def test_fill_all_sector_gaps_with_good_return():
         ]
     ]
 
-    expected_df = pd.DataFrame(data=truth_data, columns=tc)[COL_ORDER]
+    expected_df = pd.DataFrame(data=truth_data, columns=tc)[
+        ID_COLUMNS + [2020, 2019, 2018, 2017, 2016, 2015]
+    ]
     result_df = fill_all_sector_gaps(test_df, ge=test_ge)
 
     assert assert_frame_equal(expected_df, result_df) is None
