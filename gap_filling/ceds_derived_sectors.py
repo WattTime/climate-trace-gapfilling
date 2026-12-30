@@ -10,7 +10,6 @@ import pandas as pd
 import numpy as np
 
 from gap_filling.data_handler import DataHandler
-from gap_filling.edgar_projection import ProjectData
 from gap_filling.utils import (
     parse_and_format_data_to_insert,
     get_all_edgar_data,
